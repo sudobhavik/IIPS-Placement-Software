@@ -2,11 +2,13 @@ import hashlib
 import logging
 import os
 import tempfile
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from fastapi import File as FastAPIFile
 from sqlalchemy.orm import Session
 
+from app.api.v1.auth import get_current_admin_user
 from app.core.db import get_db
 from app.models.file import File
 from app.models.import_job import ImportJob, ImportJobError
@@ -22,14 +24,6 @@ ALLOWED_MIME_TYPES = {
     "application/vnd.ms-excel",
 }
 MAX_FILE_SIZE = 10 * 1024 * 1024
-
-
-def get_current_admin_user(
-    db: Session = Depends(get_db),
-) -> User:
-    from app.api.v1.auth import get_current_user
-
-    return get_current_user(db)
 
 
 @router.post("/students", response_model=StudentImportReport, status_code=status.HTTP_201_CREATED)
@@ -57,7 +51,7 @@ async def import_students(
 
     try:
         file_record = File(
-            storage_key=f"imports/{current_user.id}/{upload_file.filename}",
+            storage_key=f"imports/{current_user.id}/{uuid.uuid4().hex}_{upload_file.filename}",
             original_name=upload_file.filename,
             mime_type=upload_file.content_type,
             size_bytes=len(content),
@@ -80,7 +74,15 @@ async def import_students(
         db.commit()
 
         service = StudentImportService(db, job, current_user.id)
-        result = service.run(tmp_path)
+        try:
+            result = service.run(tmp_path)
+        except ValueError as exc:
+            job.status = "failed"
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            )
 
         return StudentImportReport(
             total_rows=result["total_rows"],
@@ -96,7 +98,7 @@ async def import_students(
                     column_name=e.column_name,
                     message=e.message,
                     raw_row=e.raw_row,
-                    created_at=e.created_at,
+                    created_at=getattr(e, "created_at", None),
                 )
                 for e in result["errors"]
             ],
@@ -126,5 +128,8 @@ def get_import_job_errors(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ):
+    job = db.query(ImportJob).filter(ImportJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Import job not found")
     errors = db.query(ImportJobError).filter(ImportJobError.job_id == job_id).all()
     return errors

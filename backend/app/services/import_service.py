@@ -364,7 +364,7 @@ class StudentImportService:
         """Handle idempotent re-run: skip existing, report differing fields."""
         differing_fields = []
         if existing_student:
-            if existing_student.email != email:
+            if existing_user and existing_user.email != email:
                 differing_fields.append("email")
             if existing_student.course_id != self.course_cache.get(enrollment):
                 differing_fields.append("course")
@@ -605,7 +605,9 @@ class StudentImportService:
                 return None
             return None
 
-        digits = re.sub(r"\D", "", str(value))
+        raw = str(int(value)) if isinstance(value, float) else str(value)
+        digits = re.sub(r"\D", "", raw)
+
         if digits.startswith("91") and len(digits) == 12:
             digits = digits[2:]
         elif digits.startswith("0") and len(digits) == 11:

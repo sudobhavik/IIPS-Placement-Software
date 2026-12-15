@@ -221,11 +221,12 @@ def logout(
 @router.post("/activate", response_model=ActivateResponse)
 @limiter.limit("10/minute")
 def activate(
-    request: ActivateRequest,
+    request: Request,
+    body: ActivateRequest,
     activation_service: ActivationService = Depends(get_activation_service),
 ):
     try:
-        dob = datetime.strptime(request.dob, "%Y-%m-%d").replace(tzinfo=UTC).date()
+        dob = datetime.strptime(body.dob, "%Y-%m-%d").replace(tzinfo=UTC).date()
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -233,11 +234,11 @@ def activate(
         ) from None
 
     success, error = activation_service.activate_account(
-        token=request.token,
-        enrollment_no=request.enrollment_no,
+        token=body.token,
+        enrollment_no=body.enrollment_no,
         dob=dob,
-        new_password=request.new_password,
-        accepted_terms=request.accepted_terms,
+        new_password=body.new_password,
+        accepted_terms=body.accepted_terms,
     )
 
     if not success:
@@ -264,16 +265,17 @@ def check_activation_token(
 @router.post("/change-password", response_model=ChangePasswordResponse)
 @limiter.limit("10/minute")
 def change_password(
-    request: ChangePasswordRequest,
+    request: Request,
+    body: ChangePasswordRequest,
     current_user: User = Depends(get_current_user),
     auth_service: AuthService = Depends(get_auth_service),
 ):
     success, error = auth_service.change_password(
         user_id=current_user.id,
-        current_password=request.current_password,
-        new_password=request.new_password,
+        current_password=body.current_password,
+        new_password=body.new_password,
         email=current_user.email,
-        enrollment_no="",  # We'd need to fetch this from student profile
+        enrollment_no="",
     )
 
     if not success:
