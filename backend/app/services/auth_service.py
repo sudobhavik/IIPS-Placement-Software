@@ -54,7 +54,7 @@ class AuthService:
             user_agent=user_agent,
         )
         self.db.add(refresh_token)
-        self.db.flush()
+        self.db.commit()
         return token, refresh_token
 
     def verify_refresh_token(self, token: str) -> RefreshToken | None:

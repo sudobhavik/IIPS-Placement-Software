@@ -33,7 +33,7 @@ class ImportJobErrorRead(BaseModel):
     column_name: str | None
     message: str
     raw_row: dict | None
-    created_at: datetime
+    created_at: datetime | None = None
 
 
 class StudentImportRow(BaseModel):

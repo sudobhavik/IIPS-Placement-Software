@@ -126,7 +126,7 @@ def validate_password_strength(
         return False, "Password must not contain your email address"
 
     # Check for enrollment number in password
-    if enrollment_no.upper() in password.upper():
+    if enrollment_no and enrollment_no.upper() in password.upper():
         return False, "Password must not contain your enrollment number"
 
     # Check against common passwords
